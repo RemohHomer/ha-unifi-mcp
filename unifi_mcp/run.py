@@ -13,6 +13,8 @@ import time
 
 OPTIONS = "/data/options.json"
 MCP_PORT = 3000
+# Supervisor names app containers <repo-slug>-<app-slug> on the hassio network.
+INTERNAL_HOST = os.environ.get("HOSTNAME", "80b1b93f-unifi-mcp")
 
 
 def log(msg):
@@ -26,7 +28,9 @@ def load_options(path):
 
 def build_env(opts):
     env = dict(os.environ)
-    required = ["unifi_host", "unifi_username", "unifi_password", "relay_url", "relay_token"]
+    mode = opts.get("access_mode") or "relay"
+    required = ["unifi_host", "unifi_username", "unifi_password"]
+    required += ["public_hostname", "http_auth_token"] if mode == "tunnel" else ["relay_url", "relay_token"]
     missing = [k for k in required if not str(opts.get(k) or "").strip()]
     if missing:
         log("Missing required options: " + ", ".join(missing) + ". Fill them in on the Configuration tab.")
@@ -51,11 +55,27 @@ def build_env(opts):
         "UNIFI_MCP_HOST": "127.0.0.1",
         "UNIFI_MCP_PORT": str(MCP_PORT),
         "UNIFI_MCP_LOG_LEVEL": opts.get("log_level") or "INFO",
-        "UNIFI_RELAY_URL": opts["relay_url"].rstrip("/"),
-        "UNIFI_RELAY_TOKEN": opts["relay_token"],
-        "UNIFI_RELAY_LOCATION_NAME": opts.get("location_name") or "Home",
-        "UNIFI_RELAY_SERVERS": f"http://127.0.0.1:{MCP_PORT}",
     })
+    if mode == "tunnel":
+        token = opts["http_auth_token"].strip()
+        if len(token) < 32:
+            log("http_auth_token must be at least 32 characters.")
+            sys.exit(1)
+        public = opts["public_hostname"].strip().removeprefix("https://").split("/")[0]
+        hosts = ["localhost", "127.0.0.1", public, INTERNAL_HOST, f"{INTERNAL_HOST}:{MCP_PORT}"]
+        env.update({
+            # Reached by the Cloudflared app over HA's internal Docker network; no host port is published.
+            "UNIFI_MCP_HOST": "0.0.0.0",
+            "UNIFI_MCP_HTTP_AUTH_TOKEN": token,
+            "UNIFI_MCP_ALLOWED_HOSTS": ",".join(hosts),
+        })
+    else:
+        env.update({
+            "UNIFI_RELAY_URL": opts["relay_url"].rstrip("/"),
+            "UNIFI_RELAY_TOKEN": opts["relay_token"],
+            "UNIFI_RELAY_LOCATION_NAME": opts.get("location_name") or "Home",
+            "UNIFI_RELAY_SERVERS": f"http://127.0.0.1:{MCP_PORT}",
+        })
     if str(opts.get("ssl_fingerprint") or "").strip():
         env["UNIFI_NETWORK_SSL_FINGERPRINT"] = opts["ssl_fingerprint"].strip()
     if str(opts.get("unifi_api_key") or "").strip():
@@ -102,14 +122,19 @@ def main():
     if not wait_for_port(MCP_PORT, server):
         log("MCP server did not start; see the lines above.")
         stop(code=1)
-    log(f"MCP server listening on 127.0.0.1:{MCP_PORT}")
+    log(f"MCP server listening on {env['UNIFI_MCP_HOST']}:{MCP_PORT}")
 
-    relay = subprocess.Popen(["unifi-mcp-relay"], env=env, stdin=subprocess.DEVNULL)
-    procs.append(relay)
-    log(f"Relay started towards {env['UNIFI_RELAY_URL']} as location '{env['UNIFI_RELAY_LOCATION_NAME']}'")
+    watched = [("MCP server", server)]
+    if "UNIFI_RELAY_URL" in env:
+        relay = subprocess.Popen(["unifi-mcp-relay"], env=env, stdin=subprocess.DEVNULL)
+        procs.append(relay)
+        watched.append(("relay", relay))
+        log(f"Relay started towards {env['UNIFI_RELAY_URL']} as location '{env['UNIFI_RELAY_LOCATION_NAME']}'")
+    else:
+        log(f"Tunnel mode: point the Cloudflared app at http://{INTERNAL_HOST}:{MCP_PORT} for {env['UNIFI_MCP_ALLOWED_HOSTS'].split(',')[2]}")
 
     while True:
-        for name, p in (("MCP server", server), ("relay", relay)):
+        for name, p in watched:
             code = p.poll()
             if code is not None:
                 log(f"{name} exited with code {code}; stopping so Home Assistant can restart the app.")
