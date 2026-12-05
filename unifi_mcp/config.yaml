@@ -1,0 +1,41 @@
+name: UniFi MCP Relay
+version: "0.1.0"
+slug: unifi_mcp
+description: UniFi Network MCP server, reachable by Claude through your own Cloudflare relay worker
+url: https://github.com/sirkirby/unifi-mcp
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: application
+boot: auto
+options:
+  unifi_host: ""
+  unifi_username: ""
+  unifi_password: ""
+  unifi_api_key: ""
+  unifi_site: default
+  verify_ssl: false
+  ssl_fingerprint: ""
+  controller_type: proxy
+  relay_url: ""
+  relay_token: ""
+  location_name: Home
+  read_only: false
+  require_preview_token: true
+  log_level: INFO
+schema:
+  unifi_host: str
+  unifi_username: str
+  unifi_password: password
+  unifi_api_key: password?
+  unifi_site: str
+  verify_ssl: bool
+  ssl_fingerprint: str?
+  controller_type: list(proxy|direct|auto)
+  relay_url: url
+  relay_token: password
+  location_name: str
+  read_only: bool
+  require_preview_token: bool
+  log_level: list(DEBUG|INFO|WARNING|ERROR)
