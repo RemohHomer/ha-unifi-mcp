@@ -9,4 +9,5 @@ RUN pip install --no-cache-dir \
       "unifi-mcp-relay==${UNIFI_MCP_RELAY_VERSION}"
 
 COPY run.py /run.py
+COPY serve.py /serve.py
 CMD ["python", "-u", "/run.py"]

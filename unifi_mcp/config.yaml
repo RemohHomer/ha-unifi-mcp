@@ -1,5 +1,5 @@
 name: UniFi MCP Relay
-version: "0.2.0"
+version: "0.2.1"
 slug: unifi_mcp
 description: UniFi Network MCP server for Claude, via a Cloudflare Tunnel or relay worker
 url: https://github.com/sirkirby/unifi-mcp

@@ -117,7 +117,7 @@ def main():
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
 
-    server = subprocess.Popen(["unifi-network-mcp"], env=env, stdin=subprocess.DEVNULL)
+    server = subprocess.Popen(["python", "-u", "/serve.py"], env=env, stdin=subprocess.DEVNULL)
     procs.append(server)
     if not wait_for_port(MCP_PORT, server):
         log("MCP server did not start; see the lines above.")

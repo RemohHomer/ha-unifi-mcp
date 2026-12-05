@@ -53,7 +53,7 @@ Claude → Settings → Connectors → **Add custom connector**
 - Server URL: `https://unifi-mcp.yourdomain.com/mcp`
 - Name: `UniFi`
 - Sign-in method: **No sign-in**
-- **Add extra header** → `authorization` = `Bearer <token>` (include the word `Bearer` and a space)
+- **Add extra header** → `x-auth-token` = `<token>` (or `authorization` = `Bearer <token>` if your list offers it)
 
 ## Relay mode (alternative)
 Set `access_mode: relay`, deploy the worker from a PC with Node.js 22+ (`npm install -g unifi-mcp-worker`,
